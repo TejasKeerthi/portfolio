@@ -13,6 +13,12 @@ function External({href, children, className = '', ...props}) {
 function Logo() { return <span className="logo-mark" aria-hidden="true">TK<span>.</span></span> }
 function Arrow({direction = 'right'}) { return <span aria-hidden="true">{direction === 'down' ? '↓' : '→'}</span> }
 function Tag({children}) { return <span className="tag">{children}</span> }
+function trackPointer(event) {
+  if (event.pointerType === 'touch' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const {left, top} = event.currentTarget.getBoundingClientRect()
+  event.currentTarget.style.setProperty('--pointer-x', (event.clientX - left) + 'px')
+  event.currentTarget.style.setProperty('--pointer-y', (event.clientY - top) + 'px')
+}
 function hasRelatedProject(skill) { return projects.some(p=>p.stack.some(t=>t.toLowerCase()===skill.toLowerCase())) }
 
 function MiniVisual({project, compact = false}) {
@@ -43,7 +49,7 @@ function MiniVisual({project, compact = false}) {
 function Spotlight({onOpen}) {
   const [active,setActive] = useState(0)
   const p = featured[active]
-  return <div className="spotlight">
+  return <div className="spotlight" onPointerMove={trackPointer}>
     <div className="spotlight-top"><span className="spotlight-label"><i/> PROJECT SPOTLIGHT</span><span className="spotlight-count">{'0'+(active+1)} / 03</span></div>
     <div className="spotlight-tabs" aria-label="Featured project">
       {featured.map((f,i)=><button key={f.id} className={i===active?'selected':''} aria-pressed={i===active} onClick={()=>setActive(i)}>{f.name}</button>)}
@@ -53,17 +59,18 @@ function Spotlight({onOpen}) {
       <div><span className="small-uppercase" style={{color:p.color}}>{p.label}</span><h2>{p.title}</h2></div>
       <button className="circle-arrow" onClick={()=>onOpen(p)} aria-label={'Explore '+p.name}><Arrow/></button>
     </div>
-    <div className="spotlight-bottom"><span>Interactive project illustration</span><span>Select a project above</span></div>
+    <div className="spotlight-bottom"><span>Concept preview · {p.name}</span><div className="spotlight-controls"><button type="button" onClick={()=>setActive(i=>(i+featured.length-1)%featured.length)} aria-label="Previous featured project">←</button><button type="button" onClick={()=>setActive(i=>(i+1)%featured.length)} aria-label="Next featured project">→</button></div></div>
   </div>
 }
 
-function ProjectCard({project,onOpen}) {
-  return <article className="project-card">
+function ProjectCard({project,onOpen,index,featuredCard}) {
+  return <article className="project-card" style={{'--card-index':index}} onPointerMove={trackPointer}>
     <button className="project-visual-btn" onClick={()=>onOpen(project)} aria-label={'View '+project.name+' details'}><MiniVisual project={project} compact/><span className="visual-open" aria-hidden="true">↗</span></button>
     <div className="project-body">
       <div className="project-meta"><span>{project.type}</span><span>{project.label}</span></div>
       <h3><button onClick={()=>onOpen(project)}>{project.name}</button></h3>
       <p>{project.summary}</p>
+      {featuredCard&&<ul className="featured-features">{project.features.slice(1,3).map(feature=><li key={feature}>{feature}</li>)}</ul>}
       <div className="tags">{project.stack.map(t=><Tag key={t}>{t}</Tag>)}</div>
       <div className="project-actions">
         <button className="text-action" onClick={()=>onOpen(project)}>Case study <Arrow/></button>
@@ -92,7 +99,7 @@ function ProjectDialog({project,onClose}) {
       <p>{project.description}</p>
       <MiniVisual project={project}/>
       <div className="dialog-section"><h3>What it does</h3><ul>{project.features.map(f=><li key={f}>{f}</li>)}</ul></div>
-      <div className="dialog-section"><h3>Explore the workflow</h3><div className="workflow-steps">{project.steps.map((s,i)=><button key={s} aria-pressed={step===i} className={step===i?'active':''} onClick={()=>setStep(i)}><span>{i+1}</span>{s}</button>)}</div><p className="workflow-details" aria-live="polite">{project.stepDetails[step]}</p></div>
+      <div className="dialog-section"><h3>Explore the workflow</h3><div className="workflow-steps">{project.steps.map((s,i)=><button key={s} aria-pressed={step===i} className={step===i?'active':''} onClick={()=>setStep(i)}><span>{i+1}</span>{s}</button>)}</div><p className="workflow-details" key={step} aria-live="polite">{project.stepDetails[step]}</p></div>
       <div className="dialog-section"><h3>Built with</h3><div className="tags">{project.stack.map(t=><Tag key={t}>{t}</Tag>)}</div></div>
       <p className="project-note">{project.note}</p>
       <div className="dialog-actions"><External href={source(project)} className="button primary">View source</External>{project.live&&<External href={project.live} className="button secondary">Open demo</External>}</div>
@@ -126,7 +133,7 @@ function RepositoryIndex() {
 }
 
 function App(){
-  const [theme,setTheme] = useState(()=>{try{return localStorage.getItem('tk-theme')==='dark'?'dark':'light'}catch{return 'light'}})
+  const [theme,setTheme] = useState(()=>{try{return localStorage.getItem('tk-theme')==='light'?'light':'dark'}catch{return 'dark'}})
   const [activeNav,setActiveNav] = useState('')
   const [menuOpen,setMenuOpen] = useState(false)
   const [category,setCategory] = useState('All projects')
@@ -136,6 +143,7 @@ function App(){
   const [sort,setSort] = useState('featured')
   const [selected,setSelected] = useState(null)
   const [copied,setCopied] = useState('')
+  const [showBackTop,setShowBackTop] = useState(false)
   const searchRef = useRef(null)
   const previousFocus=useRef(null)
   const copiedTimer=useRef(null)
@@ -146,7 +154,7 @@ function App(){
   },[category,query,sort,skillFilter])
   const showAll = expanded || !!query.trim() || category!=='All projects' || sort!=='featured'
   const displayed = showAll?matches:matches.slice(0,5)
-  useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem('tk-theme',theme)}catch{};document.querySelector('meta[name=theme-color]')?.setAttribute('content',theme==='dark'?'#111719':'#f7f8f7')},[theme])
+  useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem('tk-theme',theme)}catch{};document.querySelector('meta[name=theme-color]')?.setAttribute('content',theme==='dark'?'#0d0c18':'#f8f6fd')},[theme])
   useEffect(()=>{
     const onKey=e=>{
       if(e.key==='/'&&!selected&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)){e.preventDefault();searchRef.current?.focus()}
@@ -163,6 +171,37 @@ function App(){
     for(const id of ['home',...nav.map(n=>n.id)]){const el=document.getElementById(id);if(el)observer.observe(el)}
     return()=>observer.disconnect()
   },[])
+  useEffect(()=>{
+    let frame = 0
+    const update = ()=>{
+      const max = document.documentElement.scrollHeight - window.innerHeight
+      document.documentElement.style.setProperty('--scroll-progress', max > 0 ? Math.min(1,Math.max(0,window.scrollY/max)) : 0)
+      setShowBackTop(window.scrollY > 650)
+      frame = 0
+    }
+    const queue = ()=>{if(!frame)frame=requestAnimationFrame(update)}
+    window.addEventListener('scroll',queue,{passive:true})
+    window.addEventListener('resize',queue)
+    // The filtered project list can change the page height without a window resize.
+    const resize = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(queue) : null
+    resize?.observe(document.getElementById('main'))
+    update()
+    return()=>{window.removeEventListener('scroll',queue);window.removeEventListener('resize',queue);resize?.disconnect();if(frame)cancelAnimationFrame(frame)}
+  },[])
+  useEffect(()=>{
+    if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const targets = document.querySelectorAll('.highlights,.section-heading,.about-main,.about-card,.skill-card,.credentials,.activity,.contact-section')
+    const observer = new IntersectionObserver(entries=>{
+      entries.forEach(entry=>{
+        if(entry.isIntersecting){entry.target.classList.add('is-revealed');observer.unobserve(entry.target)}
+      })
+    },{threshold:.08})
+    targets.forEach(el=>{
+      // Never hide something already in view, e.g. during a refresh or anchor navigation.
+      if(el.getBoundingClientRect().top > window.innerHeight){el.classList.add('scroll-reveal');observer.observe(el)}
+    })
+    return()=>{observer.disconnect();targets.forEach(el=>el.classList.remove('scroll-reveal','is-revealed'))}
+  },[])
   useEffect(()=>{return()=>clearTimeout(copiedTimer.current)},[])
   function openProject(project){previousFocus.current=document.activeElement;setSelected(project)}
   function closeProject(){setSelected(null);requestAnimationFrame(()=>previousFocus.current?.focus())}
@@ -178,27 +217,28 @@ function App(){
       <nav className="nav-wrap wrap" aria-label="Main navigation">
         <a className="brand" href="#home" onClick={()=>setMenuOpen(false)}><Logo/><span>Tejas Keerthi</span></a>
         <div className={'nav-links'+(menuOpen?' nav-open':'')} id="nav-links">{nav.map(n=><a onClick={()=>setMenuOpen(false)} href={'#'+n.id} key={n.id} className={activeNav===n.id?'nav-active':''} aria-current={activeNav===n.id?'location':undefined}>{n.label}</a>)}</div>
-        <div className="nav-right"><button className="icon-button theme-toggle" onClick={()=>setTheme(theme==='light'?'dark':'light')} aria-label={theme==='light'?'Switch to dark theme':'Switch to light theme'} title={theme==='light'?'Dark mode':'Light mode'}>{theme==='light'?'☾':'☀'}</button><External className="nav-github" href={github}>GitHub</External><button className="icon-button menu-toggle" aria-label={menuOpen?'Close menu':'Open menu'} aria-controls="nav-links" aria-expanded={menuOpen} onClick={()=>setMenuOpen(!menuOpen)}>{menuOpen?'×':'☰'}</button></div>
+        <div className="nav-right"><button className="icon-button theme-toggle" onClick={()=>setTheme(theme==='light'?'dark':'light')} aria-label={theme==='light'?'Switch to dark theme':'Switch to light theme'} title={theme==='light'?'Dark mode':'Light mode'}>{theme==='light'?'☾':'☼'}</button><External className="nav-github" href={github}>GitHub</External><button className="icon-button menu-toggle" aria-label={menuOpen?'Close menu':'Open menu'} aria-controls="nav-links" aria-expanded={menuOpen} onClick={()=>setMenuOpen(!menuOpen)}>{menuOpen?'×':'☰'}</button></div>
       </nav>
+      <div className="scroll-progress" aria-hidden="true"/>
     </header>
     <main id="main" className="wrap">
       <section id="home" className="hero">
         <div className="hero-copy">
           <p className="eyebrow"><span className="availability-dot"/> OPEN TO SOFTWARE & AI INTERNSHIPS</p>
-          <h1>Hey, I'm Tejas<span className="period">.</span><br/><span className="hero-accent">I build thoughtful software.</span></h1>
+          <h1>Hey, I’m Tejas<span className="period">.</span><br/><span className="hero-accent">I build for the real world.</span></h1>
           <p className="hero-description">Computer Science Engineering student focused on applied AI, developer tools, and end-to-end products that solve real problems.</p>
           <div className="hero-actions"><a href="#projects" className="button primary">Explore my work <Arrow/></a><a href="#contact" className="button secondary">Get in touch <span aria-hidden="true">↗</span></a></div>
           <div className="hero-meta"><span><span className="meta-symbol">⌖</span> Hyderabad, India</span><span><span className="meta-symbol">▣</span> B.Tech CSE · 2028</span></div>
         </div>
         <Spotlight onOpen={openProject}/>
       </section>
-      <div className="highlights"><div><strong>8</strong><span>curated projects & experiments</span></div><div><strong>9.4<span className="metric-unit">/10</span></strong><span>current CGPA</span></div><div><strong>2028</strong><span>expected graduation</span></div><a href="#projects">View selected work <Arrow direction="down"/></a></div>
+      <div className="highlights"><div><strong>{projects.length}</strong><span>curated projects & experiments</span></div><div><strong>9.4<span className="metric-unit">/10</span></strong><span>current CGPA</span></div><div><strong>2028</strong><span>expected graduation</span></div><a href="#projects">View selected work <Arrow direction="down"/></a></div>
 
       <section id="projects" className="section projects-section">
         <div className="section-heading"><div><p className="eyebrow">SELECTED WORK</p><h2>Ideas into applications.</h2></div><p>Explore my GitHub projects by domain, technology, or name. Open a case study to see the workflow and source code.</p></div>
         <div className="project-controls"><div className="filters" aria-label="Filter projects">{categories.map(cat=><button key={cat} aria-pressed={category===cat} className={category===cat?'active':''} onClick={()=>setCategory(cat)}>{cat}</button>)}</div><div className="search-sort"><label className="search-field"><span aria-hidden="true">⌕</span><input type="search" ref={searchRef} value={query} onChange={e=>{setQuery(e.target.value);setSkillFilter('')}} placeholder="Search projects" aria-label="Search projects"/><kbd aria-hidden="true">/</kbd></label><select aria-label="Sort projects" value={sort} onChange={e=>setSort(e.target.value)}><option value="featured">Featured</option><option value="name">Name A–Z</option></select></div></div>
         <div className="result-summary"><span aria-live="polite">Showing {displayed.length} of {matches.length} projects</span>{(query||category!=='All projects'||sort!=='featured')&&<button onClick={()=>{setQuery('');setSkillFilter('');setCategory('All projects');setSort('featured')}}>Clear filters ×</button>}</div>
-        {displayed.length?<div className="projects-grid">{displayed.map(p=><ProjectCard key={p.id} project={p} onOpen={openProject}/>)}</div>:<div className="empty-state"><h3>No matching projects</h3><p>Try another search or choose All projects.</p><button className="button secondary" onClick={()=>{setQuery('');setSkillFilter('');setCategory('All projects')}}>Reset search</button></div>}
+        {displayed.length?<div className={'projects-grid'+(!showAll?' featured-grid':'')}>{displayed.map((p,i)=><ProjectCard key={p.id} project={p} index={i} featuredCard={!showAll&&i===0} onOpen={openProject}/>)}</div>:<div className="empty-state"><h3>No matching projects</h3><p>Try another search or choose All projects.</p><button className="button secondary" onClick={()=>{setQuery('');setSkillFilter('');setCategory('All projects')}}>Reset search</button></div>}
         {!showAll&&matches.length>displayed.length&&<div className="view-all"><button className="button secondary" onClick={()=>setExpanded(true)}>Show all {matches.length} projects <Arrow direction="down"/></button></div>}
         {expanded&&category==='All projects'&&!query&&sort==='featured'&&<div className="view-all"><button className="button secondary" onClick={()=>{setExpanded(false);document.getElementById('projects')?.scrollIntoView({behavior:'smooth'})}}>Show selected projects ↑</button></div>}
         <RepositoryIndex/>
@@ -206,11 +246,11 @@ function App(){
 
       <section id="about" className="section about-section">
         <div className="about-main"><p className="eyebrow">ABOUT ME</p><h2>Curious by nature.<br/>Practical by design.</h2><p>I'm a third-year B.Tech Computer Science and Engineering student at KL University, Hyderabad. I'm interested in building useful AI systems, dependable APIs and web experiences that are easy to understand.</p><p>I learn by building — from small machine-learning experiments to full-stack applications. My current focus is generative AI, agent evaluation and shipping projects with clear interfaces and reproducible workflows.</p><button className="button secondary" onClick={()=>window.print()}>Print / save profile <span aria-hidden="true">↗</span></button></div>
-        <div className="about-side"><div className="about-card"><div className="about-card-head"><span className="about-icon">⌘</span><span className="small-uppercase muted">EDUCATION</span></div><h3>KL University, Hyderabad</h3><p>B.Tech · Computer Science & Engineering</p><div className="about-card-meta"><span>2024–2028 (expected)</span><strong>9.4/10 CGPA</strong></div></div><div className="about-card"><div className="about-card-head"><span className="about-icon">✳</span><span className="small-uppercase muted">WHAT I CARE ABOUT</span></div><h3>AI × software engineering</h3><p>Agentic systems, model evaluation, data products, and end-to-end development.</p><div className="tags"><Tag>Applied AI</Tag><Tag>Full-stack</Tag><Tag>Developer tools</Tag></div></div></div>
+        <div className="about-side"><div className="about-card" onPointerMove={trackPointer}><div className="about-card-head"><span className="about-icon">⌘</span><span className="small-uppercase muted">EDUCATION</span></div><h3>KL University, Hyderabad</h3><p>B.Tech · Computer Science & Engineering</p><div className="about-card-meta"><span>2024–2028 (expected)</span><strong>9.4/10 CGPA</strong></div></div><div className="about-card" onPointerMove={trackPointer}><div className="about-card-head"><span className="about-icon">✳</span><span className="small-uppercase muted">WHAT I CARE ABOUT</span></div><h3>AI × software engineering</h3><p>Agentic systems, model evaluation, data products, and end-to-end development.</p><div className="tags"><Tag>Applied AI</Tag><Tag>Full-stack</Tag><Tag>Developer tools</Tag></div></div></div>
       </section>
       <section id="skills" className="section">
         <div className="section-heading"><div><p className="eyebrow">TECH STACK</p><h2>Tools I work with.</h2></div><p>Select highlighted technologies to find matching projects.</p></div>
-        <div className="skill-grid">{skills.map((group,i)=><article className="skill-card" key={group.name}><div className="skill-symbol" aria-hidden="true">{['✳','⌘','▤'][i]}</div><h3>{group.name}</h3><p>{group.intro}</p><div className="tags skill-tags">{group.tags.map(t=>hasRelatedProject(t)?<button className="tag linked-skill" key={t} onClick={()=>filterBySkill(t)} title={'Find projects using '+t}>{t} ↗</button>:<Tag key={t}>{t}</Tag>)}</div></article>)}</div>
+        <div className="skill-grid">{skills.map((group,i)=><article className="skill-card" key={group.name} onPointerMove={trackPointer}><div className="skill-symbol" aria-hidden="true">{['✳','⌘','▤'][i]}</div><h3>{group.name}</h3><p>{group.intro}</p><div className="tags skill-tags">{group.tags.map(t=>hasRelatedProject(t)?<button className="tag linked-skill" key={t} onClick={()=>filterBySkill(t)} title={'Find projects using '+t}>{t} ↗</button>:<Tag key={t}>{t}</Tag>)}</div></article>)}</div>
         <div className="credentials"><div><p className="eyebrow">CERTIFICATIONS</p><h3>Continuous learning.</h3></div><div className="credential-list">{certifications.map(c=><div className="credential" key={c.title}><span>{c.issuer}</span><strong>{c.title}</strong></div>)}</div></div>
         <div className="activity"><div><p className="eyebrow">HACKATHONS</p><h3>Building with others.</h3></div><ul><li>Participant, National-Level MongoDB Hackathon · KLH University</li><li>Automation & Gen AI Hackathon 2025 · KLH University</li><li>OpenSourceX 2025 Hackathon · KLH University, Red Hat & Prodevans</li></ul></div>
       </section>
@@ -218,6 +258,7 @@ function App(){
       <section id="contact" className="contact-section"><div><p className="eyebrow"><span className="availability-dot"/> AVAILABLE FOR OPPORTUNITIES</p><h2>Let's build<br/>something useful<span className="period">.</span></h2><p>I'm open to software engineering and applied AI internships, collaborative projects, and conversations about developer tools.</p></div><div className="contact-actions">{contactEmail&&<a className="button primary" href={'mailto:'+contactEmail}>Email me ↗</a>}<External className="button primary" href={github}>Visit GitHub</External>{linkedin&&<External className="button secondary" href={linkedin}>LinkedIn</External>}<button className="button secondary" onClick={copyGitHub}>Copy GitHub link <span aria-hidden="true">⧉</span></button><span className="copy-status" role="status">{copied}</span></div></section>
       <footer className="footer"><div><Logo/><span>© {currentYear} Tejas Keerthi</span></div><span>Software engineering & applied AI</span><a href="#home">Back to top ↑</a></footer>
     </main>
+    {showBackTop&&!selected&&<button className="back-top" aria-label="Back to top" title="Back to top" onClick={()=>window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}>↑</button>}
     {selected&&<ProjectDialog key={selected.id} project={selected} onClose={closeProject}/>}
     <div className="print-profile"><h1>Tejas Keerthi</h1><p>Computer Science Engineering Student · Software Engineering & Applied AI</p><p>Hyderabad, India · {github}{contactEmail?' · '+contactEmail:''}</p><h2>Education</h2><p>KL University, Hyderabad · B.Tech CSE · 2024–2028 (expected) · CGPA: 9.4/10</p><h2>Selected projects</h2>{projects.slice(0,5).map(p=><div key={p.id}><h3>{p.name} — {p.label}</h3><p>{p.summary}</p><p>{p.stack.join(' · ')} · {source(p)}</p></div>)}<h2>Technical skills</h2>{skills.map(s=><p key={s.name}><strong>{s.name}: </strong>{s.tags.join(', ')}</p>)}<h2>Certifications</h2>{certifications.map(c=><p key={c.title}>{c.title} — {c.issuer}</p>)}<h2>Hackathons &amp; activities</h2><p>Participant, National-Level MongoDB Hackathon — KLH University</p><p>Participant, Automation &amp; Gen AI Hackathon 2025 — KLH University</p><p>Participant, OpenSourceX 2025 Hackathon — KLH University (Red Hat &amp; Prodevans)</p></div>
   </>
