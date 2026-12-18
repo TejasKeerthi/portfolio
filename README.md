@@ -1,6 +1,6 @@
 # Tejas Keerthi — Portfolio
 
-A responsive portfolio for software engineering and applied AI, with an indigo/lavender visual identity. Built with React 19, Vite 7, CSS-based project illustrations and accessible native interactions.
+A responsive portfolio for software engineering and applied AI, with a midnight-blue and electric-blue visual identity. Built with React 19, Vite 7, CSS-based project illustrations and accessible native interactions.
 
 Existing live site: https://portfolio-five-neon-54.vercel.app/
 
@@ -29,7 +29,7 @@ The existing Vercel project can continue using this repository. Select the Vite 
 - Curated project case studies linked to TejasKeerthi's GitHub, with repository scope and prototype limitations.
 - Project search, domain filters, A–Z sorting, interactive workflow detail panels, and technology-based browsing.
 - Public repository index with a cached snapshot and optional live GitHub refresh. Rate limiting or network failure preserves the existing list.
-- Animated hero and project spotlight with previous/next controls, pointer-responsive card lighting, scroll reveals, reading progress, and a back-to-top shortcut.
+- Cinematic kinetic typography, a lightweight pointer-reactive canvas network, an animated project spotlight with 3D pointer tilt and optional autoplay, scroll-linked hero parallax, scroll-triggered project cards, reading progress, and a back-to-top shortcut.
 - Responsive navigation, persistent dark/light themes (dark by default), reduced-motion support and a printable profile.
 - CSS diagrams are conceptual illustrations, not screenshots or measured live product data.
 - No external analytics or paid services required.
